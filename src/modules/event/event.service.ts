@@ -200,7 +200,7 @@ const updateEventByidIntoDB = async (
   }
 };
 
-const deleteEventByIdInToDB = async (id: string, user: any) => {
+const deleteEventByIdInToDB = async (id: string, userId: number) => {
   const eventId = Number(id);
 
   if (!Number.isInteger(eventId) || eventId <= 0) {
@@ -217,7 +217,7 @@ const deleteEventByIdInToDB = async (id: string, user: any) => {
   if (event.rowCount === 0) {
     throw new AppError(404, "event not found");
   }
-  if (event.rows[0].organizer_id !== user.id) {
+  if (Number(event.rows[0].organizer_id) !== Number(userId)) {
     throw new AppError(403, "not the owner");
   }
 

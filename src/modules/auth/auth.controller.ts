@@ -1,8 +1,8 @@
-import type { NextFunction, Request, Response } from "express";
+import type { Request, Response } from "express";
 import { sendResponsed } from "../../utils/sendResponsed";
 import { authServices } from "./auth.service";
 
-const userSignup = async (req: Request, res: Response, next: NextFunction) => {
+const userSignup = async (req: Request, res: Response) => {
   try {
     const result = await authServices.signUpUserIntoDB(req.body);
 
@@ -13,16 +13,11 @@ const userSignup = async (req: Request, res: Response, next: NextFunction) => {
       data: result.rows[0],
     });
   } catch (error: any) {
-    // sendResponsed(res, {
-    //   statusCode: 500,
-    //   success: false,
-    //   message: error.message,
-    // });
-    next(error);
+    throw error;
   }
 };
 
-const userLogin = async (req: Request, res: Response, next: NextFunction) => {
+const userLogin = async (req: Request, res: Response) => {
   try {
     const result = await authServices.loinUserIntoDB(req.body);
     sendResponsed(res, {
@@ -32,7 +27,7 @@ const userLogin = async (req: Request, res: Response, next: NextFunction) => {
       data: result,
     });
   } catch (error: any) {
-    next(error);
+    throw error;
   }
 };
 export const authController = {

@@ -2,8 +2,9 @@ import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../utils/appError";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import env from "../config/env";
+import type { Trole } from "../types";
 
-const auth = (...roles: any) => {
+const auth = (...roles: Trole[]) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const token = req.headers.authorization;

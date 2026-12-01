@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from "express";
+import type { Request, Response } from "express";
 import { bookingService } from "./booking.service";
 import { sendResponsed } from "../../utils/sendResponsed";
 
