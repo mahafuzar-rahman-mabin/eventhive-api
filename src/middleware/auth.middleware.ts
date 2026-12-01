@@ -8,6 +8,7 @@ const auth = (...roles: Trole[]) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const token = req.headers.authorization;
+      //   console.log(roles);
       if (!token) {
         throw new AppError(401, "invalid token");
       }

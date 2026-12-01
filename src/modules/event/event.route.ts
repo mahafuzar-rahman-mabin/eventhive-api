@@ -9,7 +9,7 @@ export const eventRouter = route;
 
 route.post(
   "/",
-  auth(UserRole.attendee, UserRole.attendee),
+  auth(UserRole.attendee, UserRole.organizer),
   eventController.createEvent,
 );
 route.get("/", eventController.getAllEvents);
