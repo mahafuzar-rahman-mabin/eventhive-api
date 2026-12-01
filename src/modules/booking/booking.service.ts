@@ -86,7 +86,6 @@ const createBookingIntoDB = async (req: Request) => {
 };
 
 const getUserBookingInToDB = async (req: Request) => {
-  const user = req.user;
   const userId = req.user?.id;
 
   if (!userId) {
@@ -122,7 +121,82 @@ const getUserBookingInToDB = async (req: Request) => {
 
   return result.rows;
 };
+
+const cancelBookingIntoDB = async (booking_id: string, userId: number) => {
+  const bookingId = Number(booking_id);
+
+  if (!Number.isInteger(bookingId) || bookingId <= 0) {
+    throw new AppError(400, "invalid id");
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const bookingEvent = await client.query(
+      `
+        SELECT * FROM bookings WHERE id = $1
+        FOR UPDATE;
+        `,
+      [bookingId],
+    );
+    if (bookingEvent.rowCount === 0) {
+      throw new AppError(404, "booking not found");
+    }
+    if (bookingEvent.rows[0].attendee_id !== userId) {
+      throw new AppError(403, "booking belongs to another user");
+    }
+
+    if (bookingEvent.rows[0].status === "cancelled") {
+      throw new AppError(409, "already cancelled");
+    }
+    const eventId = bookingEvent.rows[0].event_id;
+    const eventResult = await client.query(
+      `
+        SELECT date FROM events WHERE id = $1 FOR UPDATE
+        
+        `,
+      [eventId],
+    );
+
+    const eventDate = eventResult.rows[0].date;
+
+    if (new Date(eventDate) <= new Date()) {
+      throw new AppError(400, "event already passed");
+    }
+
+    const result = await client.query(
+      `
+        UPDATE bookings SET status = $1,
+        updated_at = NOW()
+        WHERE id = $2
+        RETURNING *;
+        `,
+      ["cancelled", bookingId],
+    );
+    const bookingEventData = bookingEvent.rows[0];
+    await client.query(
+      `
+        UPDATE events
+        SET available_seats = available_seats + $1,
+        updated_at = NOW()
+        WHERE id = $2;
+        `,
+      [bookingEventData.tickets_booked, bookingEventData.event_id],
+    );
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
 export const bookingService = {
   createBookingIntoDB,
   getUserBookingInToDB,
+  cancelBookingIntoDB,
 };
