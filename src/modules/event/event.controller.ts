@@ -1,8 +1,8 @@
-import type { NextFunction, Request, Response } from "express";
+import type { Request, Response } from "express";
 import { eventService } from "./event.service";
 import { sendResponsed } from "../../utils/sendResponsed";
 
-const createEvent = async (req: Request, res: Response, next: NextFunction) => {
+const createEvent = async (req: Request, res: Response) => {
   try {
     const result = await eventService.createEventIntoDB(
       req.body,
@@ -15,34 +15,29 @@ const createEvent = async (req: Request, res: Response, next: NextFunction) => {
       data: result.rows[0],
     });
   } catch (error) {
-    next(error);
+    throw error;
   }
 };
 
-const getAllEvents = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+const getAllEvents = async (req: Request, res: Response) => {
   try {
-    const search = req.query.search as string;
+    const search = req.query.search as string | undefined;
+    console.log("Original URL:", req.originalUrl);
+    console.log("Query Object:", req.query);
+    console.log("Search:", req.query.search);
     const result = await eventService.getAllEventsFromDB(search);
     sendResponsed(res, {
       statusCode: 200,
       success: true,
       message: "Events retrieved successfully",
-      data: result.rows,
+      data: result,
     });
   } catch (error) {
-    next(error);
+    throw error;
   }
 };
 
-const getSingleEventById = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+const getSingleEventById = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const result = await eventService.getSingleEventByIdIntoDB(id as string);
@@ -53,42 +48,36 @@ const getSingleEventById = async (
       data: result,
     });
   } catch (error) {
-    next(error);
+    throw error;
   }
 };
 
-const updateEventById = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+const updateEventById = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    const user = req.user;
+    const userID = req.user?.id;
 
     const result = await eventService.updateEventByidIntoDB(
       id as string,
-      user,
+      userID,
       req.body,
     );
+
+    console.log("Controller Result:", result);
 
     sendResponsed(res, {
       statusCode: 200,
       success: true,
       message: "Event updated successfully",
-      data: result.rows[0],
+      data: result,
     });
   } catch (error) {
-    next(error);
+    throw error;
   }
 };
 
-const deleteEventByID = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+const deleteEventByID = async (req: Request, res: Response) => {
   try {
     const user = req.user;
     const { id } = req.params;
@@ -101,7 +90,7 @@ const deleteEventByID = async (
       data: result.rows[0] || null,
     });
   } catch (error) {
-    next(error);
+    throw error;
   }
 };
 

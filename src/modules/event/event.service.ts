@@ -2,7 +2,7 @@ import jwt, { type JwtPayload } from "jsonwebtoken";
 import env from "../../config/env";
 import { AppError } from "../../utils/appError";
 import { pool } from "../../config/db";
-import type { Ievent } from "./event.interface";
+import type { Ievent, UpdateEventInput } from "./event.interface";
 
 const createEventIntoDB = async (payload: Ievent, token: string) => {
   const { title, description, category, date, location, total_seats, price } =
@@ -42,26 +42,26 @@ const createEventIntoDB = async (payload: Ievent, token: string) => {
 };
 
 const getAllEventsFromDB = async (search?: string) => {
+  // console.log("Service Search:", search);
+  let result;
   if (search) {
-    const result = await pool.query(
+    result = await pool.query(
       `
       SELECT * FROM events
-      WHERE TITLE ILIKE $1
+      WHERE title ILIKE $1
       OR description ILIKE $1
       ORDER BY created_at DESC
-      `,
+    `,
       [`%${search}%`],
     );
-
-    return result;
-  }
-
-  const result = await pool.query(`
+  } else {
+    result = await pool.query(`
     SELECT * FROM events
     ORDER BY created_at DESC 
     `);
+  }
 
-  return result;
+  return result.rows;
 };
 
 const getSingleEventByIdIntoDB = async (id: string) => {
@@ -99,74 +99,105 @@ const getSingleEventByIdIntoDB = async (id: string) => {
   return retult;
 };
 
-const updateEventByidIntoDB = async (id: string, user: any, payload: any) => {
+const updateEventByidIntoDB = async (
+  id: string,
+  userId: number,
+  body: UpdateEventInput,
+) => {
   const eventId = Number(id);
 
   if (!Number.isInteger(eventId) || eventId <= 0) {
     throw new AppError(400, "Invalid event ID");
   }
 
-  const event = await pool.query(
-    `
-    SELECT * FROM events WHERE id = $1
-    `,
-    [eventId],
-  );
-
-  if (event.rowCount === 0) {
-    throw new AppError(404, "event not found");
-  }
-  if (event.rows[0].organizer_id !== user.id) {
-    throw new AppError(403, "not the owner");
-  }
-
-  const fields = Object.keys(payload || {});
-
-  if (fields.length === 0) {
+  if (!body || Object.keys(body).length === 0) {
     throw new AppError(400, "empty body");
   }
 
-  const allowedFields = [
-    "title",
-    "description",
-    "category",
-    "date",
-    "location",
-    "total_seats",
-    "price",
-  ];
+  const client = await pool.connect();
 
-  const invalidFields = fields.filter(
-    (field) => !allowedFields.includes(field),
-  );
-  if (invalidFields.length > 0) {
-    throw new AppError(400, "validation failure");
-  }
-
-  const values: any[] = [];
-  const setParts: string[] = [];
-
-  fields.forEach((field) => {
-    values.push(payload[field]);
-
-    setParts.push(`${field} = $${values.length}`);
-  });
-
-  setParts.push("updated_at = NOW()");
-
-  values.push(eventId);
-
-  const result = await pool.query(
-    `
-    UPDATE events
-    SET ${setParts.join(", ")}
-    WHERE id = $${values.length}
-    RETURNING *
+  try {
+    await client.query("BEGIN");
+    const eventResult = await pool.query(
+      `
+    SELECT * FROM events WHERE id = $1 
+    FOR UPDATE
     `,
-    values,
-  );
+      [eventId],
+    );
 
-  return result;
+    if (eventResult.rowCount === 0) {
+      throw new AppError(404, "event not found");
+    }
+    if (Number(eventResult.rows[0].organizer_id) !== Number(userId)) {
+      throw new AppError(403, "not the owner");
+    }
+
+    const allowedFields = [
+      "title",
+      "description",
+      "category",
+      "date",
+      "location",
+      "total_seats",
+      "price",
+    ] as const;
+    const updates: string[] = [];
+    const values: any[] = [];
+
+    for (const field of allowedFields) {
+      const value = body[field];
+
+      if (value !== undefined) {
+        values.push(value);
+        updates.push(`${field} = $${values.length}`);
+      }
+    }
+
+    if (body.total_seats !== undefined) {
+      const soldResult = await client.query(
+        `
+          SELECT COALESCE(SUM(tickets_booked), 0) AS sold
+          FROM bookings
+          WHERE event_id = $1
+          AND status = 'confirmed'
+        `,
+        [eventId],
+      );
+
+      const sold = Number(soldResult.rows[0].sold);
+
+      const availableSeats = body.total_seats - sold;
+
+      if (availableSeats < 0) {
+        throw new AppError(
+          400,
+          "Total seats cannot be less than tickets already sold",
+        );
+      }
+
+      values.push(availableSeats);
+      updates.push(`available_seats = $${values.length}`);
+    }
+    updates.push("updated_at = NOW()");
+
+    values.push(eventId);
+
+    const updateQuery = `
+      UPDATE events
+      SET ${updates.join(", ")}
+      WHERE id = $${values.length}
+      RETURNING *
+    `;
+
+    const result = await client.query(updateQuery, values);
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
 };
 
 const deleteEventByIdInToDB = async (id: string, user: any) => {

@@ -89,7 +89,7 @@ const getUserBookingInToDB = async (req: Request) => {
   const userId = req.user?.id;
 
   if (!userId) {
-    throw new AppError(401, "Unauthorized");
+    throw new AppError(401, "invalid token");
   }
 
   const result = await pool.query(
