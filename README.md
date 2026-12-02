@@ -6,11 +6,10 @@ EventHive is a backend REST API for managing community events and ticket booking
 
 ## 🔗 Important Links
 
-| Resource             | Link                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| 🌐 Live API          | [https://YOUR-LIVE-URL.com](https://event-hive-teal.vercel.app)                                           |
-| 💻 GitHub Repository | [https://github.com/YOUR-USERNAME/YOUR-REPO](https://github.com/mahafuzar-rahman-mabin/eventhive-api.git) |
-| 🎥 Interview Video   | [▶️ Watch on Google Drive](https://drive.google.com/file/d/YOUR_VIDEO_1_ID/view?usp=sharing)              |
+| Resource           | Link                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| 🌐 Live API        | [https://event-hive-teal.vercel.app](https://event-hive-teal.vercel.app)                             |
+| 🎥 Interview Video | [▶️ Watch on Google Drive](https://drive.google.com/drive/folders/1X3KkxqSRAlgWjqCuV5lIWtMxMygr7JzC) |
 
 ---
 
@@ -68,7 +67,7 @@ EventHive is a backend REST API for managing community events and ticket booking
 - **Framework:** Express.js 5
 - **Database:** PostgreSQL using the native `pg` driver (no ORM)
 - **Auth:** jsonwebtoken + bcrypt
-- **Validation:** Zod
+- **Validation:** Manual Validation
 - **Deployment:** Vercel
 
 ---
@@ -77,9 +76,9 @@ EventHive is a backend REST API for managing community events and ticket booking
 
 The project follows a feature-based modular structure with a layered flow:
 
-**Route → Controller → Service → Repository**
+**Route → Controller → Service**
 
-Modules: `auth`, `events`, `bookings`. Shared code (middlewares, error class, config, response helpers) lives in separate folders.
+Modules: `auth`, `events`, `bookings`. Shared code (middlewares, config, response helpers) lives in separate folders.
 
 ---
 
